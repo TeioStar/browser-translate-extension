@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 验证并打包
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: 检出代码
+        uses: actions/CheckOut@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 检查 JavaScript 语法
+        run: find src scripts test -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+
+      - name: 运行单元测试
+        run: npm test
+
+      - name: 校验扩展结构
+        run: npm run check
+
+      - name: 生成安装包
+        run: npm run package
+
+      - name: 校验安装包
+        run: unzip -t dist/lite-translate-1.0.0.zip
+
+      - name: 上传安装包
+        uses: actions/Upload-Artifact@v4
+        with:
+          name: lite-translate-${{ github.sha }}
+          path: dist/lite-translate-1.0.0.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

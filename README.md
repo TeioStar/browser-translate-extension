@@ -1,5 +1,7 @@
 # 轻译：双语网页翻译
 
+[![CI](https://github.com/TeioStar/browser-translate-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/TeioStar/browser-translate-extension/actions/workflows/ci.yml)
+
 轻译是一个面向 Chrome 和 Edge 的 Manifest V3 双语网页翻译扩展。默认使用哔哩哔哩开源
 Index-Translate 的免费公网 API，不需要 API Key，也不需要额外启动本地代理。
 
@@ -43,8 +45,12 @@ npm run test:e2e
 npm run package
 ```
 
+GitHub Actions 会在提交到 `main`、Pull Request 和手动触发时执行 JavaScript 语法检查、单元测试、
+扩展结构校验和打包校验，并保留 14 天的 ZIP 安装包。
+
 `npm run test:e2e` 会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成 Index 连接、页面翻译、
 取消、缓存、显示模式和还原测试；它不会读取或修改日常 Chrome 用户数据。
+该测试依赖 macOS Chrome、扩展调试接口和公网 Index API，因此不作为每次提交的 CI 硬门禁。
 
 ## 已知限制
 
