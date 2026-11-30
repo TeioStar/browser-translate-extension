@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -31,6 +32,16 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: 触发发布 PR 门禁
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ steps.release.outputs.pr }}
+        shell: bash
+        run: |
+          HEAD_BRANCH=$(node -e 'const pr = JSON.parse(process.env.RELEASE_PR); if (!pr.headBranchName) process.exit(1); process.stdout.write(pr.headBranchName)')
+          gh workflow run ci.yml --ref "$HEAD_BRANCH" --repo "$GITHUB_REPOSITORY"
 
   publish-assets:
     name: 验证并上传发布资产

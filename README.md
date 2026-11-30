@@ -54,7 +54,8 @@ GitHub Actions 分为三层：`CI` 在提交到 `main`、Pull Request 和手动�
 产物默认保留 14 天。`Release PR` 在 `main` 每次更新后维护版本发布 PR，合并后自动更新
 `package.json`、`manifest.json` 和 `CHANGELOG.md`，创建版本标签和 GitHub Release，并直接调用
 `Release` 重新验证 ZIP、生成 SHA-256 校验和与上传发布资产。手动推送版本标签仍可独立触发相同
-发布流程。发布 job 绑定 `github-release` environment，
+发布流程。自动创建或更新发布 PR 时，workflow 会把 `CI` 精确派发到该 PR 分支，以满足主分支
+required status checks。发布 job 绑定 `github-release` environment，
 因此每次真实 GitHub Release 都会留下可追溯的 Deployment 记录。
 
 发布流程：合并 `Release PR` -> 等待 `CI` -> 自动创建 `v<version>` 标签 -> 自动生成 GitHub Release。
