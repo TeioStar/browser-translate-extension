@@ -51,7 +51,15 @@ GitHub Actions 分为三层：`CI` 在提交到 `main`、Pull Request 和手动�
 检查、单元测试、扩展结构校验、打包校验和确定性 Mock Chrome E2E；`Chrome E2E` 每天北京时间
 02:30 或手动触发，使用真实 Chrome 验证解压后的发布包、DNR 规则和 Index 公网 API；`Release`
 在推送匹配版本的 `v*` 标签时创建 GitHub Release，也可手动执行只构建不发布的演练。工作流
-产物默认保留 14 天。
+产物默认保留 14 天。`Release PR` 在 `main` 每次更新后维护版本发布 PR，合并后自动更新
+`package.json`、`manifest.json` 和 `CHANGELOG.md`，创建版本标签和 GitHub Release，并直接调用
+`Release` 重新验证 ZIP、生成 SHA-256 校验和与上传发布资产。手动推送版本标签仍可独立触发相同
+发布流程。发布 job 绑定 `github-release` environment，
+因此每次真实 GitHub Release 都会留下可追溯的 Deployment 记录。
+
+发布流程：合并 `Release PR` -> 等待 `CI` -> 自动创建 `v<version>` 标签 -> 自动生成 GitHub Release。
+Chrome Web Store 和 Edge Add-ons 尚未接入：它们需要对应开发者账号、扩展条目 ID、签名/上传凭据和
+商店素材，接入后应分别使用 `chrome-web-store`、`edge-addons` environment，不用虚构部署记录。
 
 两条 E2E 都会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成页面翻译、错误恢复、取消、
 缓存、显示模式和还原测试，不会读取或修改日常 Chrome 用户数据。`npm run test:e2e:mock` 使用 CDP

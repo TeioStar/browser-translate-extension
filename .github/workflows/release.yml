@@ -4,6 +4,17 @@ on:
   push:
     tags:
       - "v*"
+  workflow_call:
+    inputs:
+      ref:
+        description: 要构建和发布的版本标签
+        required: true
+        type: string
+      publish:
+        description: 发布或更新 GitHub Release
+        required: false
+        default: true
+        type: boolean
   workflow_dispatch:
     inputs:
       ref:
@@ -105,6 +116,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment:
+      name: github-release
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ needs.build.outputs.tag }}
     permissions:
       contents: write
 

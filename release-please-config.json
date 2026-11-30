@@ -1,0 +1,9 @@
+{
+  "release-type": "node",
+  "package-name": "browser-translate-extension",
+  "include-v-in-tag": true,
+  "changelog-path": "CHANGELOG.md",
+  "extra-files": [
+    "manifest.json"
+  ]
+}

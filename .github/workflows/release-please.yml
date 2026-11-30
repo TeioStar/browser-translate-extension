@@ -1,0 +1,44 @@
+name: Release PR
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    name: 维护版本发布 PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release-created: ${{ steps.release.outputs.release_created }}
+      tag-name: ${{ steps.release.outputs.tag_name }}
+
+    steps:
+      - name: 创建或更新发布 PR
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish-assets:
+    name: 验证并上传发布资产
+    needs: release-pr
+    if: needs.release-pr.outputs.release-created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      ref: ${{ needs.release-pr.outputs.tag-name }}
+      publish: true
+    permissions:
+      contents: write
