@@ -4,12 +4,17 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { INDEX_ENDPOINT } from "../src/shared/constants.js";
+import { createMockIndexResponse } from "./e2e/mock-index-api.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const extensionPath = path.resolve(process.env.EXTENSION_PATH || root);
 const chromePath = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const debugPort = Number(process.env.CHROME_DEBUG_PORT || 9348);
+const requestedMode = process.argv.find((argument) => argument === "--mock" || argument === "--live");
+const e2eMode = requestedMode === "--mock" ? "mock" : "live";
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+let chromeStderr = "";
 
 class CdpClient {
   constructor(url) {
@@ -17,6 +22,9 @@ class CdpClient {
     this.nextId = 0;
     this.pending = new Map();
     this.consoleErrors = [];
+    this.eventErrors = [];
+    this.eventHandlers = new Map();
+    this.activeEvents = new Set();
     this.ready = new Promise((resolve, reject) => {
       this.socket.onopen = resolve;
       this.socket.onerror = reject;
@@ -37,7 +45,28 @@ class CdpClient {
       if (message.method === "Runtime.exceptionThrown") {
         this.consoleErrors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
       }
+      for (const handler of this.eventHandlers.get(message.method) || []) {
+        const task = Promise.resolve()
+          .then(() => handler(message.params))
+          .catch((error) => {
+            this.eventErrors.push(`${message.method}: ${error.stack || error.message}`);
+          })
+          .finally(() => this.activeEvents.delete(task));
+        this.activeEvents.add(task);
+      }
     };
+  }
+
+  on(method, handler) {
+    const handlers = this.eventHandlers.get(method) || [];
+    handlers.push(handler);
+    this.eventHandlers.set(method, handlers);
+  }
+
+  async waitForEvents() {
+    while (this.activeEvents.size) {
+      await Promise.all([...this.activeEvents]);
+    }
   }
 
   send(method, params = {}, timeout = 60_000) {
@@ -68,6 +97,59 @@ class CdpClient {
   close() {
     this.socket.close();
   }
+}
+
+async function installMockIndexApi(listTargets, clients) {
+  const target = await waitFor(
+    async () => (await listTargets()).find((candidate) => (
+      candidate.type === "service_worker" && candidate.url.endsWith("/src/background/service-worker.js")
+    )),
+    "连接扩展 Service Worker"
+  );
+  const serviceWorker = new CdpClient(target.webSocketDebuggerUrl);
+  clients.push(serviceWorker);
+  await serviceWorker.ready;
+  await serviceWorker.send("Runtime.enable");
+
+  const requests = [];
+  const unexpectedRequests = [];
+  serviceWorker.on("Fetch.requestPaused", async ({ requestId, request }) => {
+    if (request.url !== INDEX_ENDPOINT || request.method !== "POST") {
+      unexpectedRequests.push({ method: request.method, url: request.url });
+      await serviceWorker.send("Fetch.failRequest", {
+        requestId,
+        errorReason: "BlockedByClient"
+      });
+      return;
+    }
+    const response = createMockIndexResponse(request.postData);
+    requests.push({
+      method: request.method,
+      url: request.url,
+      statusCode: response.statusCode
+    });
+    await sleep(100);
+    try {
+      await serviceWorker.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: response.statusCode,
+        responseHeaders: [
+          { name: "Content-Type", value: "application/json; charset=utf-8" },
+          { name: "Access-Control-Allow-Origin", value: "*" }
+        ],
+        body: Buffer.from(JSON.stringify(response.payload)).toString("base64")
+      });
+    } catch (error) {
+      if (!error.message.includes("Invalid InterceptionId")) throw error;
+    }
+  });
+  await serviceWorker.send("Fetch.enable", {
+    patterns: [
+      { urlPattern: "http://*/*", requestStage: "Request" },
+      { urlPattern: "https://*/*", requestStage: "Request" }
+    ]
+  });
+  return { requests, unexpectedRequests };
 }
 
 async function fetchJson(url, attempts = 100) {
@@ -129,9 +211,16 @@ async function main() {
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-component-update",
+    ...(e2eMode === "mock" ? ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] : []),
     "--window-size=1280,900",
     "about:blank"
-  ], { stdio: "ignore" });
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  chrome.stderr.on("data", (chunk) => {
+    chromeStderr = `${chromeStderr}${chunk}`.slice(-8_000);
+  });
+  chrome.on("error", (error) => {
+    chromeStderr = `${chromeStderr}\nChrome 启动失败：${error.message}`.slice(-8_000);
+  });
   const clients = [];
 
   try {
@@ -143,6 +232,7 @@ async function main() {
     assert(Boolean(extensionId), "扩展通过 CDP 加载成功");
 
     const listTargets = () => fetchJson(`http://127.0.0.1:${debugPort}/json/list`);
+    const mockTraffic = e2eMode === "mock" ? await installMockIndexApi(listTargets, clients) : null;
     const findTargetInfo = async (predicate, includeTabs = false) => {
       const params = includeTabs ? {
         filter: [
@@ -228,7 +318,10 @@ async function main() {
       text: "Browser extension test.",
       overrides: { targetLanguage: "简体中文" }
     })`);
-    assert(quickTranslation?.ok && /[\u3400-\u9fff]/.test(quickTranslation.translation), "Index 真实翻译请求成功");
+    assert(
+      quickTranslation?.ok && /[\u3400-\u9fff]/.test(quickTranslation.translation),
+      e2eMode === "mock" ? "Mock Index 翻译请求成功" : "Index 真实翻译请求成功"
+    );
 
     await popup.evaluate("document.querySelector('#translate-page').click(); true");
     try {
@@ -379,7 +472,16 @@ async function main() {
     const optionsText = await options.page.evaluate("document.body.innerText");
     assert(optionsText.includes("翻译服务设置") && optionsText.includes("Index-Translate 免费公网服务"), "设置页正常渲染");
 
-    const errors = clients.flatMap((client) => client.consoleErrors).filter(Boolean);
+    await sleep(250);
+    await Promise.all(clients.map((client) => client.waitForEvents()));
+    if (mockTraffic) {
+      assert(mockTraffic.requests.length > 0, "所有 Index 请求由本地 Mock 拦截，无公网依赖");
+      assert(mockTraffic.requests.some((request) => request.statusCode === 200), "Mock 覆盖成功响应");
+      assert(mockTraffic.requests.some((request) => request.statusCode === 400), "Mock 覆盖 Provider 错误响应");
+      assert(mockTraffic.unexpectedRequests.length === 0, `Mock 模式没有未预期网络请求：${JSON.stringify(mockTraffic.unexpectedRequests)}`);
+    }
+
+    const errors = clients.flatMap((client) => [...client.consoleErrors, ...client.eventErrors]).filter(Boolean);
     assert(errors.length === 0, `浏览器控制台无错误${errors.length ? `：${errors.join(" | ")}` : ""}`);
   } finally {
     for (const client of clients) {
@@ -404,5 +506,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(`E2E 失败：${error.stack || error.message}`);
+  if (chromeStderr.trim()) console.error(`Chrome stderr：\n${chromeStderr.trim()}`);
   process.exitCode = 1;
 });

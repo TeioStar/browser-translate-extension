@@ -42,18 +42,22 @@ Index-Translate 的免费公网 API，不需要 API Key，也不需要额外启�
 ```bash
 npm test
 npm run check
+npm run test:e2e:mock
 npm run test:e2e
 npm run package
 ```
 
 GitHub Actions 分为三层：`CI` 在提交到 `main`、Pull Request 和手动触发时执行 JavaScript 语法
-检查、单元测试、扩展结构校验和打包校验；`Chrome E2E` 每天北京时间 02:30 或手动触发，使用
-真实 Chrome 验证解压后的发布包、DNR 规则和 Index 公网 API；`Release` 在推送匹配版本的 `v*`
-标签时创建 GitHub Release，也可手动执行只构建不发布的演练。工作流产物默认保留 14 天。
+检查、单元测试、扩展结构校验、打包校验和确定性 Mock Chrome E2E；`Chrome E2E` 每天北京时间
+02:30 或手动触发，使用真实 Chrome 验证解压后的发布包、DNR 规则和 Index 公网 API；`Release`
+在推送匹配版本的 `v*` 标签时创建 GitHub Release，也可手动执行只构建不发布的演练。工作流
+产物默认保留 14 天。
 
-`npm run test:e2e` 会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成 Index 连接、页面翻译、
-取消、缓存、显示模式和还原测试；它不会读取或修改日常 Chrome 用户数据。
-该测试依赖 macOS Chrome、扩展调试接口和公网 Index API，因此不作为每次提交的 CI 硬门禁。
+两条 E2E 都会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成页面翻译、错误恢复、取消、
+缓存、显示模式和还原测试，不会读取或修改日常 Chrome 用户数据。`npm run test:e2e:mock` 使用 CDP
+在扩展 Service Worker 的网络边界返回确定性 Index 兼容响应，不访问公网，作为每次提交的 CI 门禁；
+`npm run test:e2e` 访问真实 Index 公网 API，作为定时 Canary。两者都依赖 macOS Chrome 和扩展
+调试接口。
 
 ## 已知限制
 
