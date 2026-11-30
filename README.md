@@ -23,7 +23,8 @@ Index-Translate 的免费公网 API，不需要 API Key，也不需要额外启�
 4. 选择本仓库根目录。
 5. 打开任意普通网页，点击工具栏中的“轻译”，再点击“翻译当前页面”。
 
-执行 `npm run package` 会生成 `dist/lite-translate-1.0.0.zip`，解压后也可按上述方式加载。
+执行 `npm run package` 会按 `manifest.json` 中的版本生成
+`dist/lite-translate-<version>.zip`，解压后也可按上述方式加载。
 
 ## 翻译服务与隐私
 
@@ -45,8 +46,10 @@ npm run test:e2e
 npm run package
 ```
 
-GitHub Actions 会在提交到 `main`、Pull Request 和手动触发时执行 JavaScript 语法检查、单元测试、
-扩展结构校验和打包校验，并保留 14 天的 ZIP 安装包。
+GitHub Actions 分为三层：`CI` 在提交到 `main`、Pull Request 和手动触发时执行 JavaScript 语法
+检查、单元测试、扩展结构校验和打包校验；`Chrome E2E` 每天北京时间 02:30 或手动触发，使用
+真实 Chrome 验证解压后的发布包、DNR 规则和 Index 公网 API；`Release` 在推送匹配版本的 `v*`
+标签时创建 GitHub Release，也可手动执行只构建不发布的演练。工作流产物默认保留 14 天。
 
 `npm run test:e2e` 会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成 Index 连接、页面翻译、
 取消、缓存、显示模式和还原测试；它不会读取或修改日常 Chrome 用户数据。

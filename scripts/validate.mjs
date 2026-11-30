@@ -14,7 +14,7 @@ const requiredFiles = [
 ];
 
 if (manifest.manifest_version !== 3) throw new Error("manifest_version 必须为 3");
-if (manifest.version !== "1.0.0") throw new Error("交付版本必须为 1.0.0");
+if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw new Error("version 必须使用 X.Y.Z 数字版本格式");
 if (manifest.content_scripts) throw new Error("页面脚本必须由 activeTab 按需注入，不能常驻所有网页");
 if (!manifest.permissions.includes("declarativeNetRequest")) throw new Error("缺少 Index 直连所需的 declarativeNetRequest 权限");
 if (manifest.permissions.includes("tabs")) throw new Error("activeTab 已足够，不应申请常驻 tabs 权限");

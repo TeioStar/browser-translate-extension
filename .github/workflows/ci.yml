@@ -22,10 +22,10 @@ jobs:
 
     steps:
       - name: 检出代码
-        uses: actions/CheckOut@v4
+        uses: actions/CheckOut@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: 配置 Node.js
-        uses: actions/setup-node@v4
+        uses: actions/Setup-Node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
@@ -39,16 +39,24 @@ jobs:
         run: npm run check
 
       - name: 生成安装包
+        shell: bash
         run: npm run package
 
+      - name: 获取安装包路径
+        id: metadata
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          echo "archive=dist/lite-translate-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
       - name: 校验安装包
-        run: unzip -t dist/lite-translate-1.0.0.zip
+        run: unzip -t "${{ steps.metadata.outputs.archive }}"
 
       - name: 上传安装包
-        uses: actions/Upload-Artifact@v4
+        uses: actions/Upload-Artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lite-translate-${{ github.sha }}
-          path: dist/lite-translate-1.0.0.zip
+          path: ${{ steps.metadata.outputs.archive }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

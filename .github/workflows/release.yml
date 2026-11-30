@@ -1,0 +1,138 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 要构建的分支或标签
+        required: true
+        default: main
+        type: string
+      publish:
+        description: 发布 GitHub Release（ref 必须是匹配版本的标签）
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 验证发布包
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.metadata.outputs.tag }}
+      version: ${{ steps.metadata.outputs.version }}
+      archive: ${{ steps.metadata.outputs.archive }}
+      checksum: ${{ steps.metadata.outputs.checksum }}
+
+    steps:
+      - name: 检出发布版本
+        uses: actions/CheckOut@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: 配置 Node.js
+        uses: actions/Setup-Node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: 校验发布元数据
+        id: metadata
+        shell: bash
+        env:
+          REQUESTED_REF: ${{ inputs.ref || github.ref_name }}
+          SHOULD_PUBLISH: ${{ inputs.publish || false }}
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          TAG="v${VERSION}"
+          ARCHIVE="lite-translate-${VERSION}.zip"
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo "::error::标签 $GITHUB_REF_NAME 与 manifest 版本 $TAG 不一致"
+            exit 1
+          fi
+          if [[ "$SHOULD_PUBLISH" == "true" && "$REQUESTED_REF" != "$TAG" ]]; then
+            echo "::error::手动发布时 ref 必须是 $TAG，当前为 $REQUESTED_REF"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          echo "checksum=${ARCHIVE}.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: 检查 JavaScript 语法
+        run: find src scripts test -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+
+      - name: 运行单元测试
+        run: npm test
+
+      - name: 校验扩展结构
+        run: npm run check
+
+      - name: 生成发布包与校验和
+        shell: bash
+        run: |
+          npm run package
+          cd dist
+          unzip -t "${{ steps.metadata.outputs.archive }}"
+          shasum -a 256 "${{ steps.metadata.outputs.archive }}" > "${{ steps.metadata.outputs.checksum }}"
+
+      - name: 上传发布演练产物
+        uses: actions/Upload-Artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.metadata.outputs.version }}
+          path: |
+            dist/${{ steps.metadata.outputs.archive }}
+            dist/${{ steps.metadata.outputs.checksum }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  publish:
+    name: 发布 GitHub Release
+    if: github.event_name == 'push' || inputs.publish == true
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: 下载已验证产物
+        uses: actions/Download-Artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: release
+
+      - name: 复核校验和
+        working-directory: release
+        run: shasum -a 256 -c "${{ needs.build.outputs.checksum }}"
+
+      - name: 创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          ARCHIVE: ${{ needs.build.outputs.archive }}
+          CHECKSUM: ${{ needs.build.outputs.checksum }}
+        shell: bash
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "release/$ARCHIVE" "release/$CHECKSUM" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "release/$ARCHIVE" "release/$CHECKSUM" \
+              --verify-tag \
+              --generate-notes \
+              --title "轻译 $TAG" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
