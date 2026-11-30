@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>浏览器翻译插件竞品与产品研究</title>
+  <style>
+    :root { color-scheme: light; --ink:#1f2933; --muted:#66717e; --line:#d9dee5; --soft:#f5f7f9; --accent:#175cd3; --warn:#9a6700; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:#fff; }
+    main { width:min(1040px,calc(100% - 32px)); margin:0 auto; padding:48px 0 72px; }
+    header { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:30px; }
+    h1 { margin:0 0 10px; font-size:clamp(28px,5vw,42px); line-height:1.22; letter-spacing:-.02em; }
+    h2 { margin:40px 0 14px; padding-top:8px; font-size:24px; border-top:1px solid var(--line); }
+    h3 { margin:28px 0 10px; font-size:19px; }
+    p,li { max-width:78ch; }
+    a { color:var(--accent); text-underline-offset:3px; }
+    .meta { color:var(--muted); font-size:14px; }
+    .summary { font-size:18px; max-width:76ch; }
+    blockquote { margin:20px 0; padding:14px 18px; border-left:4px solid var(--accent); background:var(--soft); font-weight:600; }
+    .decision { padding:18px 20px; background:#fff8e6; border:1px solid #edd48b; border-radius:8px; }
+    .decision strong { color:var(--warn); }
+    .table-wrap { overflow-x:auto; margin:16px 0 24px; }
+    table { border-collapse:collapse; width:100%; min-width:720px; font-size:14px; }
+    th,td { padding:10px 12px; border:1px solid var(--line); vertical-align:top; text-align:left; }
+    th { background:var(--soft); font-weight:650; }
+    code { font-family:"SFMono-Regular",Consolas,monospace; font-size:.92em; background:var(--soft); padding:.1em .35em; border-radius:4px; }
+    ul,ol { padding-left:24px; }
+    .status { display:inline-block; padding:2px 8px; border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--muted); }
+    .sources li { margin-bottom:8px; }
+    footer { margin-top:48px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+    @media (max-width:600px) { main { width:min(100% - 22px,1040px); padding-top:28px; } h2 { font-size:21px; } .summary { font-size:16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="meta"><span class="status">draft</span>　2026-11-30　研究范围：浏览器翻译、Index-Translate、开源复用与首版边界</div>
+    <h1>浏览器翻译插件竞品与产品研究</h1>
+    <p class="summary">原 0.1.0 草案已重建为面向技术资料阅读的无登录轻量双语阅读器，以 Index-Translate 为核心引擎，并把本地、自托管和实验性公网服务清楚区分。</p>
+  </header>
+
+  <section>
+    <h2>当前判断</h2>
+    <blockquote>首版价值不在“能翻译”，而在原文可核对、术语与代码不被破坏、页面交互不受影响，以及用户清楚知道内容被发送到哪里。</blockquote>
+    <div class="decision"><strong>关于哔哩哔哩 API：</strong>推荐采用官方开源 Index-Translate 模型。免费公网 API 作为实验通道，Chrome / Edge 扩展可通过定向 DNR 在插件内部直连；本地桥接代理只作为兼容路径。B 站字幕和播放器内部接口应排除。</div>
+    <p>2026-11-30 的最小实测中，明确绕过系统代理后，无 Origin、普通网页 Origin 和 <code>Origin: null</code> 请求均返回 200，只有带 <code>chrome-extension://...</code> Origin 的请求返回 412。说明 412 不是代理导致，而是扩展 Origin 触发服务端 OpenResty/WAF 规则；插件可只对 Index 域名和自身 XHR 移除 Origin。</p>
+  </section>
+
+  <section>
+    <h2>场景与缺口</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>方面</th><th>研究判断</th></tr></thead>
+      <tbody>
+        <tr><td>目标用户</td><td>首版假设为阅读 GitHub、技术文档、新闻和长文章的中文技术用户；仍需用户确认。</td></tr>
+        <tr><td>已有替代</td><td>Chrome、Edge、Safari 已覆盖整页和局部翻译；Firefox 提供本地翻译。基础翻译不是差异化。</td></tr>
+        <tr><td>稳定需求</td><td>保留原文的双语对照、术语与代码保护、自定义后端、隐私透明、无登录核心功能。</td></tr>
+        <tr><td>高风险</td><td>复杂网页布局、长页性能、动态 DOM、远端服务稳定性和过宽的站点权限。</td></tr>
+        <tr><td>首版边界</td><td>Chrome / Edge 普通网页；PDF、字幕、图片、输入框替换和账户体系延后。</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>方案比较</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>方案</th><th>强项</th><th>限制</th><th>对本项目的意义</th></tr></thead>
+      <tbody>
+        <tr><td>浏览器原生</td><td>零门槛整页和选词翻译</td><td>缺少稳定双语排版、自定义 Provider 和术语控制</td><td>不重复做基础语言检测和普通整页替换</td></tr>
+        <tr><td>沉浸式翻译</td><td>双语网页、PDF、字幕和站点适配</td><td>范围庞大；当前仓库明确非开源</td><td>交互标杆，只研究可观察行为</td></tr>
+        <tr><td>DeepL</td><td>选词、输入框、术语和数据说明</td><td>整页能力付费且服务封闭</td><td>参考输入框与术语体验</td></tr>
+        <tr><td>Index 官方扩展</td><td>本地模型、双语、批处理、缓存、格式保护</td><td>免费公网 API 无 SLA，扩展直连需处理 Origin</td><td>最重要的 Apache-2.0 工程参考</td></tr>
+        <tr><td>huayi-translator</td><td>MV3、最小权限、Provider 分层和测试</td><td>项目较新，生产成熟度待验证</td><td>可参考工程结构与权限设计</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>建议 MVP</h2>
+    <ol>
+      <li>用户点击扩展后才获得当前页面权限并注入翻译逻辑。</li>
+      <li>只提取可见正文，跳过代码、表单、按钮、导航和隐藏内容。</li>
+      <li>按小批次调用当前明确显示的 Provider，提供进度、取消和具体错误。</li>
+      <li>译文插在原文下方；支持双语、仅译文和一键还原，不要求刷新页面。</li>
+      <li>以 Provider、地址、模型、目标语言、Prompt 和文本为键缓存结果；缓存失败不影响本次译文。</li>
+    </ol>
+    <h3>Provider 路线</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Provider</th><th>地位</th><th>适用场景</th><th>产品提示</th></tr></thead>
+      <tbody>
+        <tr><td>Index 免费公网直连</td><td>首版实验默认</td><td>Chrome / Edge 插件内部定向移除 Origin 后使用官方免费 35B</td><td>明确标为实验性公网服务，无 SLA；规则只影响扩展自身请求</td></tr>
+        <tr><td>Index 本地桥接</td><td>兼容选项</td><td>不使用 DNR 或其他客户端无法直连时</td><td>明确标为经 localhost 转发</td></tr>
+        <tr><td>Index 本地部署</td><td>正式推荐</td><td>隐私、离线和稳定使用</td><td>内容只发往用户指定服务器</td></tr>
+        <tr><td>自定义 OpenAI 兼容接口</td><td>保留</td><td>商业 API、自建代理和其他模型</td><td>密钥只存扩展本地，不承诺第三方服务</td></tr>
+        <tr><td>B 站字幕/内部接口</td><td>排除</td><td>不适用于任意网页文本</td><td>不支持 Cookie、WBI 或风控绕过</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>原草案差距与最终实现</h2>
+    <ul>
+      <li>原草案已有 MV3、设置页、弹窗文本翻译、右键翻译和基础 OpenAI 请求，只能作为概念验证。</li>
+      <li>原草案缺少网页正文提取、双语插入、还原、批处理、缓存、取消、进度、格式保护和测试。</li>
+      <li>原草案默认 OpenAI 且强制 API Key，不匹配 Index 免费直连或本地部署；成品已改为 Index 实验默认。</li>
+      <li>原草案静态注入所有网页并请求全网主机权限；成品已改为 <code>activeTab + scripting</code> 按需注入。</li>
+      <li>1.0.0 已实现 Index 直连、串行小批次、缓存、取消、三种模式、还原、内联代码/常见占位符保护、自定义 Provider 和真实 Chrome E2E；当前不宣称自动重试或并发请求。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>权限与工程基线</h2>
+    <ul>
+      <li>优先 <code>activeTab</code> + <code>scripting</code>，由用户点击后注入。</li>
+      <li>Provider 域名使用 <code>optional_host_permissions</code> 按需申请。</li>
+      <li>若使用 DNR 移除 Origin，规则只能作用于扩展自身发起的请求。</li>
+      <li>参考 bilibili/Index-Translate、huayi-translator 和 Chrome 官方样例的 Apache-2.0 代码时，保留许可证、版权与修改声明。</li>
+      <li>FluentRead、NextAI Translator 和当前沉浸式翻译仓库只做设计研究，不复制代码。</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>暂不实现</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>能力</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>PDF 保真翻译</td><td>浏览器 PDF 查看器不是普通 DOM，需要独立阅读器和视觉回归。</td></tr>
+        <tr><td>视频双语字幕</td><td>字幕源、时序、站点适配与播放器 UI 冲突复杂。</td></tr>
+        <tr><td>图片与 OCR</td><td>上传、权限、成本和数据处理边界未确认。</td></tr>
+        <tr><td>输入框自动替换</td><td>存在误写风险，需要撤销和复杂编辑器适配。</td></tr>
+        <tr><td>账户与云同步</td><td>会引入后端、合规和长期运营成本。</td></tr>
+        <tr><td>公共托管代理</td><td>需要限流、防滥用、隐私政策、成本和服务条款。</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>已确认的产品决策</h2>
+    <ol>
+      <li>首版优先服务自己和技术用户，不以立即上架大众商店为交付前提。</li>
+      <li>核心任务确定为网页双语阅读，同时保留右键和弹窗文本翻译。</li>
+      <li>首版不要求启动本地代理；Index 免费公网接口由插件内部定向 DNR 直连。</li>
+      <li>保留本地部署和自定义 OpenAI 兼容接口入口。</li>
+    </ol>
+  </section>
+
+  <section class="sources">
+    <h2>关键来源</h2>
+    <ul>
+      <li><a href="https://github.com/bilibili/Index-Translate">bilibili/Index-Translate</a>：官方模型、免费 API、扩展和 Apache-2.0。</li>
+      <li><a href="https://github.com/bilibili/Index-Translate/blob/main/docs/immersive_translate_zh.md">Index-Translate 浏览器桥接文档</a>：CORS、WAF 与本地代理。</li>
+      <li><a href="https://support.google.com/chrome/answer/173424?hl=zh-Hans">Chrome 网页翻译</a>、<a href="https://www.mozilla.org/zh-CN/firefox/features/translate/">Firefox 本地翻译</a>、<a href="https://support.apple.com/zh-cn/guide/safari/ibrw646b2ca2">Safari 翻译</a>。</li>
+      <li><a href="https://support.deepl.com/hc/en-us/articles/4407580229522-Translate-with-the-browser-extensions">DeepL 浏览器扩展</a>与<a href="https://support.deepl.com/hc/en-us/articles/26380849099932-DeepL-infrastructure-and-data-protection">数据保护说明</a>。</li>
+      <li><a href="https://github.com/Rayyy950/huayi-translator">huayi-translator</a>、<a href="https://github.com/GoogleChrome/chrome-extensions-samples">Chrome 扩展样例</a>。</li>
+      <li><a href="https://github.com/FluentRead/FluentRead">FluentRead</a>、<a href="https://github.com/nextai-translator/nextai-translator">NextAI Translator</a>、<a href="https://github.com/immersive-translate/immersive-translate">沉浸式翻译发布仓库</a>。</li>
+      <li><a href="http://v2ex.com/t/941217">V2EX 使用讨论</a>与<a href="https://sspai.com/post/83943">少数派双语阅读介绍</a>，仅作为社区观察。</li>
+    </ul>
+  </section>
+
+  <footer>Markdown 文件是内容真源。产品方向已于 2026-11-30 获用户批准并完成 MVP 实施；未对所有社区关键词执行正式二阶交叉搜索。成品已在隔离 Chrome 158 中完成真实工具栏、Index 直连、内联代码/占位符保护、重复段落、列表/表格、缓存、模式、取消稳定性和还原端到端验证。</footer>
+</main>
+</body>
+</html>

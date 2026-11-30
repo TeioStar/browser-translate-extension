@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>轻译设置</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main class="settings">
+      <header>
+        <p class="eyebrow">轻译</p>
+        <h1>翻译服务设置</h1>
+        <p class="intro">默认零配置使用 Index-Translate 免费公网服务。你也可以切换到本地部署或自定义 OpenAI 兼容接口；密钥只保存在当前浏览器。</p>
+      </header>
+      <form id="settings-form">
+        <label for="provider">翻译服务</label>
+        <select id="provider" name="provider">
+          <option value="index">Index-Translate 免费公网服务（实验性）</option>
+          <option value="custom">自定义 OpenAI 兼容接口</option>
+        </select>
+        <div id="index-notice" class="notice">
+          无需 API Key。网页文字会发送到 <code>index-translate.bilibili.com</code>；该免费服务没有公开 SLA 或稳定配额。
+        </div>
+        <section id="custom-fields">
+        <label for="endpoint">接口地址</label>
+        <input id="endpoint" name="endpoint" type="url" required>
+        <label for="api-key">API Key</label>
+        <input id="api-key" name="apiKey" type="password" autocomplete="off">
+        <label for="model">模型名称</label>
+        <input id="model" name="model" type="text" required>
+        </section>
+        <label for="target-language">默认目标语言</label>
+        <select id="target-language" name="targetLanguage">
+          <option>简体中文</option>
+          <option>English</option>
+          <option>日本語</option>
+          <option>한국어</option>
+          <option>Français</option>
+        </select>
+        <label for="prompt">系统提示词</label>
+        <textarea id="prompt" name="prompt" rows="4" required></textarea>
+        <div class="grid-two">
+          <label>每批段落数<input name="batchSize" type="number" min="1" max="12" required></label>
+          <label>缓存天数<input name="cacheDays" type="number" min="1" max="30" required></label>
+        </div>
+        <div class="actions">
+          <button class="primary-button" type="submit">保存设置</button>
+          <button id="test-service" class="secondary-button" type="button">测试连接</button>
+          <button id="clear-cache" class="secondary-button" type="button">清空缓存</button>
+          <span id="status" role="status"></span>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

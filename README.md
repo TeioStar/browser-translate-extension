@@ -1,0 +1,58 @@
+# 轻译：双语网页翻译
+
+轻译是一个面向 Chrome 和 Edge 的 Manifest V3 双语网页翻译扩展。默认使用哔哩哔哩开源
+Index-Translate 的免费公网 API，不需要 API Key，也不需要额外启动本地代理。
+
+## 功能
+
+- 一键翻译当前网页正文，在原文下方插入译文。
+- 双语、仅原文、仅译文三种显示模式。
+- 长页面分批翻译，显示实时进度，可随时取消和无刷新还原。
+- 自动跳过代码块、表单、导航等内容，并保护 URL、内联代码和常见占位符。
+- 本地缓存相同文本的译文，默认保留 7 天。
+- 右键翻译选中文本，以及弹窗内快速翻译一段文字。
+- 支持切换到本地部署或自定义 OpenAI Chat Completions 兼容接口。
+
+## 安装
+
+1. 打开 `chrome://extensions` 或 `edge://extensions`。
+2. 开启“开发者模式”。
+3. 点击“加载已解压的扩展程序”。
+4. 选择本仓库根目录。
+5. 打开任意普通网页，点击工具栏中的“轻译”，再点击“翻译当前页面”。
+
+执行 `npm run package` 会生成 `dist/lite-translate-1.0.0.zip`，解压后也可按上述方式加载。
+
+## 翻译服务与隐私
+
+默认请求 `https://index-translate.bilibili.com/v1/chat/completions`，模型为
+`Index-Translate-35B-A3B`。网页正文会发送到该公网服务。它没有公开 SLA、稳定配额或长期可用
+承诺，因此设置页会明确标记为“实验性”。
+
+扩展使用仅限 Index 域名、仅限本扩展发起请求的 `declarativeNetRequest` 规则移除 `Origin`，
+避免服务端 WAF 对 `chrome-extension://` 请求返回 412；该规则不会修改普通网页请求。
+
+自定义 Provider 的 API Key 仅保存在 `chrome.storage.local`。扩展不要求账号，也不上传网页快照。
+
+## 开发与验证
+
+```bash
+npm test
+npm run check
+npm run test:e2e
+npm run package
+```
+
+`npm run test:e2e` 会启动隔离的临时 Chrome 配置，通过真实工具栏弹窗完成 Index 连接、页面翻译、
+取消、缓存、显示模式和还原测试；它不会读取或修改日常 Chrome 用户数据。
+
+## 已知限制
+
+- 不支持浏览器内部页面、扩展商店、PDF 查看器等禁止脚本注入的页面。
+- 动态复杂 SPA 可能在内容更新后需要重新翻译。
+- 本版不包含 PDF、图片 OCR、视频字幕、输入框替换和账号同步。
+- Index 免费公网服务不可用时，请在设置中切换到自定义 OpenAI 兼容接口。
+
+## 许可证
+
+MIT

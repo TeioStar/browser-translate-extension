@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Lightweight Browser Extensions</title>
+    <style>
+      body { max-width: 760px; margin: 40px auto; padding: 0 20px; font: 18px/1.7 system-ui, sans-serif; color: #172033; }
+      pre { padding: 16px; background: #f3f5f8; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <nav>Home Documentation Download</nav>
+    <main>
+      <article>
+        <h1>Lightweight browser extensions should respect the reader</h1>
+        <p>A good translation tool preserves the original paragraph so readers can verify terminology and meaning.</p>
+        <p>Long pages need visible progress, cancellation, and local caching instead of an unresponsive loading screen.</p>
+        <h2>Code and links require protection</h2>
+        <p>Developers often read documentation that contains <code>npm install example</code> and links such as https://example.com/docs.</p>
+        <p>Templates may contain {name}, {0}, %s, {{account}}, and ${region} placeholders that must remain unchanged.</p>
+        <p class="repeatable">Repeated paragraphs should each receive their own translation.</p>
+        <p class="repeatable">Repeated paragraphs should each receive their own translation.</p>
+        <ul><li>List items must keep valid list structure after translation.</li></ul>
+        <table><tbody><tr><td>Table cells must keep valid table structure after translation.</td></tr></tbody></table>
+        <pre><code>const message = "This code must not be translated";</code></pre>
+        <blockquote>Privacy is easier to trust when the active translation provider is visible before a request starts.</blockquote>
+      </article>
+    </main>
+    <footer>Copyright example</footer>
+  </body>
+</html>

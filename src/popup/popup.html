@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>轻译</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popup">
+      <header class="header">
+        <div>
+          <p class="eyebrow">轻译</p>
+          <h1>双语阅读当前页面</h1>
+        </div>
+        <button id="open-options" class="icon-button" type="button" title="打开设置" aria-label="打开设置">⚙</button>
+      </header>
+
+      <section class="provider-card" aria-label="当前翻译服务">
+        <span class="provider-dot"></span>
+        <div>
+          <strong id="provider-name">Index-Translate 免费服务</strong>
+          <p id="provider-detail">内容将发送到哔哩哔哩 Index 公网接口</p>
+        </div>
+      </section>
+
+      <label for="target-language">目标语言</label>
+      <select id="target-language">
+        <option>简体中文</option>
+        <option>English</option>
+        <option>日本語</option>
+        <option>한국어</option>
+        <option>Français</option>
+      </select>
+
+      <button id="translate-page" class="primary-button full" type="button">翻译当前页面</button>
+
+      <section id="task-card" class="task-card" hidden>
+        <div class="task-heading">
+          <strong id="task-label">准备翻译</strong>
+          <span id="task-count"></span>
+        </div>
+        <div class="progress"><span id="progress-bar"></span></div>
+        <div class="task-actions">
+          <button id="cancel-page" class="secondary-button" type="button">取消</button>
+          <button id="restore-page" class="secondary-button" type="button">还原页面</button>
+        </div>
+      </section>
+
+      <fieldset id="display-modes" class="display-modes" hidden>
+        <legend>显示模式</legend>
+        <label><input type="radio" name="display-mode" value="bilingual" checked> 双语</label>
+        <label><input type="radio" name="display-mode" value="original"> 原文</label>
+        <label><input type="radio" name="display-mode" value="translated"> 译文</label>
+      </fieldset>
+
+      <details class="quick-translate">
+        <summary>翻译一段文字</summary>
+        <textarea id="source" rows="4" placeholder="输入或粘贴文字"></textarea>
+        <button id="translate-text" class="secondary-button" type="button">翻译文字</button>
+        <output id="result" hidden></output>
+      </details>
+
+      <p id="status" class="status" role="status"></p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
