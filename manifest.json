@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "轻译 - 双语网页翻译",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "一键生成网页双语对照，内置 Index-Translate 免费接口并支持自定义 OpenAI 兼容服务。",
   "permissions": [
     "contextMenus",
