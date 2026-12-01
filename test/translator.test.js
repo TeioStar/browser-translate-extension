@@ -67,3 +67,39 @@ test("clearing cache prevents an in-flight translation from repopulating it", as
   await translation;
   assert.equal(values.translationCache, undefined);
 });
+
+test("concurrent batches for one task are all cancelled together", async () => {
+  const values = installChromeStorage({});
+  const pendingFetches = [];
+  let fetchCalls = 0;
+  globalThis.fetch = async (_url, options) => {
+    fetchCalls += 1;
+    const body = JSON.parse(options.body);
+    await new Promise((resolve) => {
+      pendingFetches.push({ body, signal: options.signal, resolve });
+    });
+    return {
+      ok: true,
+      text: async () => JSON.stringify({
+        choices: [{
+          message: {
+            content: JSON.stringify(body.messages?.[1] ? JSON.parse(body.messages[1].content).map((item) => ({ id: item.id, translation: `译文-${item.id}` })) : [])
+          }
+        }]
+      })
+    };
+  };
+
+  const translator = await loadTranslator("parallel-cancel");
+  const first = translator.translateBatch([{ id: "1", text: "Hello" }], { taskId: "parallel-task" });
+  const second = translator.translateBatch([{ id: "2", text: "World" }], { taskId: "parallel-task" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(fetchCalls, 2);
+  translator.cancelTranslation("parallel-task");
+  pendingFetches.forEach((fetch) => fetch.resolve());
+  await Promise.all([
+    assert.rejects(first, /翻译已取消/),
+    assert.rejects(second, /翻译已取消/)
+  ]);
+  assert.equal(values.translationCache, undefined);
+});

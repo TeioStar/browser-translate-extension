@@ -240,27 +240,38 @@
     setMode(options.mode || "bilingual");
     notifyState();
 
-    const batchSize = Math.max(1, Math.min(Number(options.batchSize || 8), 12));
-    for (let offset = 0; offset < blocks.length && !cancelled; offset += batchSize) {
-      const batch = blocks.slice(offset, offset + batchSize).map((block) => {
+  const batchSize = Math.max(1, Math.min(Number(options.batchSize || 8), 12));
+  const maxConcurrentBatches = 3;
+  for (let offset = 0; offset < blocks.length && !cancelled; offset += batchSize * maxConcurrentBatches) {
+    const wave = [];
+    for (let waveOffset = 0; waveOffset < batchSize * maxConcurrentBatches && offset + waveOffset < blocks.length; waveOffset += batchSize) {
+      const batch = blocks.slice(offset + waveOffset, offset + waveOffset + batchSize).map((block) => {
         const protectedValue = protectText(block.originalText, block.inlineCode);
         return { ...block, protectedText: protectedValue.text, tokens: protectedValue.tokens };
       });
-      const response = await chrome.runtime.sendMessage({
-        type: "TRANSLATE_BATCH",
-        taskId,
-        items: batch.map((block) => ({ id: block.id, text: block.protectedText })),
-        overrides: { targetLanguage: options.targetLanguage }
+      wave.push({
+        batch,
+        request: chrome.runtime.sendMessage({
+          type: "TRANSLATE_BATCH",
+          taskId,
+          items: batch.map((block) => ({ id: block.id, text: block.protectedText })),
+          overrides: { targetLanguage: options.targetLanguage }
+        })
       });
+    }
+    const responses = await Promise.all(wave.map((entry) => entry.request));
+    if (cancelled || state.taskId !== taskId) return getPublicState();
+    for (const [index, response] of responses.entries()) {
+      if (cancelled || state.taskId !== taskId) return getPublicState();
+      const batch = wave[index].batch;
       if (!response?.ok) {
-        if (cancelled || response?.message === "翻译已取消。") break;
         state.failed += batch.length;
         state.status = "error";
         state.message = response?.message || "翻译失败。";
         notifyState();
+        chrome.runtime.sendMessage({ type: "CANCEL_TRANSLATION_TASK", taskId }).catch(() => {});
         throw new Error(state.message);
       }
-      if (cancelled || state.taskId !== taskId) return getPublicState();
       for (const result of response.items) {
         if (cancelled || state.taskId !== taskId) return getPublicState();
         const block = batch.find((candidate) => candidate.id === result.id);
@@ -275,6 +286,7 @@
       }
       state.message = `正在翻译 ${state.completed} / ${state.total} 段`;
       notifyState();
+    }
     }
 
     if (cancelled) return getPublicState();

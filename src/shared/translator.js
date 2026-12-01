@@ -2,6 +2,7 @@ import { CACHE_KEY, getSettings } from "./constants.js";
 import { buildBatchMessages, createCacheKey, normalizeSourceText, parseBatchTranslation } from "./protocol.js";
 
 const activeRequests = new Map();
+const activeBatches = new Map();
 const cancelledTasks = new Set();
 let cacheWriteQueue = Promise.resolve();
 let cacheGeneration = 0;
@@ -84,7 +85,11 @@ function mapHttpError(response, payload) {
 async function requestTranslations(items, settings, taskId) {
   throwIfCancelled(taskId);
   const controller = new AbortController();
-  if (taskId) activeRequests.set(taskId, controller);
+  if (taskId) {
+    const existing = activeRequests.get(taskId);
+    existing?.add(controller);
+    if (!existing) activeRequests.set(taskId, new Set([controller]));
+  }
   try {
     throwIfCancelled(taskId);
     const response = await fetch(settings.endpoint, {
@@ -109,20 +114,25 @@ async function requestTranslations(items, settings, taskId) {
     if (error instanceof TypeError) throw new Error("无法连接翻译服务。请检查网络、接口地址和站点权限。");
     throw error;
   } finally {
-    if (taskId) activeRequests.delete(taskId);
+    if (taskId) {
+      const controllers = activeRequests.get(taskId);
+      controllers?.delete(controller);
+      if (controllers?.size === 0) activeRequests.delete(taskId);
+    }
   }
 }
 
 export function cancelTranslation(taskId) {
   if (!taskId) return;
   cancelledTasks.add(taskId);
-  activeRequests.get(taskId)?.abort();
+  for (const controller of activeRequests.get(taskId) || []) controller.abort();
   activeRequests.delete(taskId);
 }
 
 export async function translateBatch(inputItems, overrides = {}) {
   const taskId = overrides.taskId;
   const generation = cacheGeneration;
+  if (taskId) activeBatches.set(taskId, (activeBatches.get(taskId) || 0) + 1);
   try {
     throwIfCancelled(taskId);
     const settings = { ...(await getSettings()), ...overrides };
@@ -170,7 +180,15 @@ export async function translateBatch(inputItems, overrides = {}) {
 
     return items.map((item) => results.get(item.id));
   } finally {
-    if (taskId) cancelledTasks.delete(taskId);
+    if (taskId) {
+      const activeCount = activeBatches.get(taskId) || 0;
+      if (activeCount > 1) {
+        activeBatches.set(taskId, activeCount - 1);
+      } else {
+        activeBatches.delete(taskId);
+        cancelledTasks.delete(taskId);
+      }
+    }
   }
 }
 
