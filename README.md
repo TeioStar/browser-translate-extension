@@ -14,6 +14,7 @@ Index-Translate 的免费公网 API，不需要 API Key，也不需要额外启�
 - 本地缓存相同文本的译文，默认保留 7 天。
 - 右键翻译选中文本，以及弹窗内快速翻译一段文字。
 - 支持切换到本地部署或自定义 OpenAI Chat Completions 兼容接口。
+- 设置页可检查当前仓库的 GitHub Release，发现新版本后引导下载 ZIP 并重新加载扩展。
 
 ## 安装
 
