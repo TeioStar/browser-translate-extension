@@ -1,7 +1,18 @@
-import { DEFAULT_SETTINGS, getSettings, INDEX_ENDPOINT, INDEX_MODEL, saveSettings } from "../shared/constants.js";
+import {
+  DEFAULT_SETTINGS,
+  fetchLatestRelease,
+  getSettings,
+  INDEX_ENDPOINT,
+  INDEX_MODEL,
+  isNewerVersion,
+  saveSettings
+} from "../shared/constants.js";
 
 const form = document.querySelector("#settings-form");
 const status = document.querySelector("#status");
+const releaseLink = document.querySelector("#release-link");
+const downloadLink = document.querySelector("#download-link");
+const checkUpdateButton = document.querySelector("#check-update");
 
 function fillForm(settings) {
   for (const [key, value] of Object.entries(settings)) {
@@ -78,6 +89,33 @@ document.querySelector("#clear-cache").addEventListener("click", async () => {
   const response = await chrome.runtime.sendMessage({ type: "CLEAR_TRANSLATION_CACHE" });
   status.textContent = response?.ok ? "缓存已清空。" : response?.message || "清空缓存失败。";
   status.classList.toggle("error", !response?.ok);
+});
+
+checkUpdateButton.addEventListener("click", async () => {
+  checkUpdateButton.disabled = true;
+  status.textContent = "正在检查更新……";
+  releaseLink.hidden = true;
+  downloadLink.hidden = true;
+  try {
+    const currentVersion = chrome.runtime.getManifest().version;
+    const release = await fetchLatestRelease();
+    releaseLink.href = release.releaseUrl;
+    downloadLink.href = release.downloadUrl;
+    downloadLink.textContent = `下载 ${release.assetName}`;
+    releaseLink.hidden = false;
+    if (isNewerVersion(release.version, currentVersion)) {
+      downloadLink.hidden = false;
+      status.textContent = `发现新版本 ${release.tagName}。请下载 ZIP，解压后在扩展页重新加载。`;
+    } else {
+      status.textContent = "当前已是最新版本。";
+    }
+    status.classList.remove("error");
+  } catch (error) {
+    status.textContent = error.message;
+    status.classList.add("error");
+  } finally {
+    checkUpdateButton.disabled = false;
+  }
 });
 
 fillForm({ ...DEFAULT_SETTINGS, ...(await getSettings()) });

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 const manifest = JSON.parse(await readFile(new URL("../manifest.json", import.meta.url), "utf8"));
 const packageMetadata = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+const constantsSource = await readFile(new URL("../src/shared/constants.js", import.meta.url), "utf8");
 const requiredFiles = [
   "src/background/service-worker.js",
   "src/shared/protocol.js",
@@ -22,5 +23,7 @@ if (!manifest.permissions.includes("declarativeNetRequest")) throw new Error("�
 if (manifest.permissions.includes("tabs")) throw new Error("activeTab 已足够，不应申请常驻 tabs 权限");
 if (manifest.host_permissions.some((value) => value === "<all_urls>")) throw new Error("不得申请固定 <all_urls> 权限");
 if (!manifest.host_permissions.includes("https://index-translate.bilibili.com/*")) throw new Error("缺少 Index API 主机权限");
+if (!constantsSource.includes('"https://api.github.com/repos/TeioStar/browser-translate-extension/releases/latest"')) throw new Error("GitHub Release 检查必须固定到当前仓库");
+if (!manifest.host_permissions.includes("https://api.github.com/*")) throw new Error("缺少固定 GitHub API 主机权限");
 for (const file of requiredFiles) await readFile(new URL(`../${file}`, import.meta.url));
 console.log(`校验通过：Manifest V${manifest.manifest_version}，${requiredFiles.length} 个核心文件存在。`);
