@@ -11,7 +11,8 @@
     "declarativeNetRequest"
   ],
   "host_permissions": [
-    "https://index-translate.bilibili.com/*"
+    "https://index-translate.bilibili.com/*",
+    "https://api.github.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
